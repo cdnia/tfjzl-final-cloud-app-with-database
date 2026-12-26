@@ -1,56 +1,168 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-     {% load static %}
-    <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+    {% load static %}
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ course.name }} | Online Course</title>
+
+    <link rel="stylesheet"
+          href="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
     <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.16.0/umd/popper.min.js"></script>
     <script src="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
-    <meta charset="UTF-8">
 </head>
 
 <body>
-    <!-- Navigation bar -->
-    <nav class="navbar navbar-light bg-light">
+    <!-- Keep course navigation and account actions available on this page. -->
+    <nav class="navbar navbar-light bg-light" aria-label="Main navigation">
         <div class="container-fluid">
-            <div class="navbar-header">
-                  <a class="navbar-brand" href="{% url 'onlinecourse:index' %}">Home</a>
-            </div>
-            <ul class="nav navbar-nav navbar-right">
+            <a class="navbar-brand" href="{% url 'onlinecourse:index' %}">
+                Home
+            </a>
+
+            <ul class="nav navbar-nav ml-auto">
                 {% if user.is_authenticated %}
-                <li>
-                    <a class="btn btn-link" href="#">{{ user.first_name }}({{ user.username }})</a>
-                    <a class="btn btn-link" href="{% url 'onlinecourse:logout' %}">Logout</a>
-                </li>
+                    <li class="nav-item">
+                        <span class="navbar-text">
+                            {{ user.first_name }} ({{ user.username }})
+                        </span>
+                        <a class="btn btn-link"
+                           href="{% url 'onlinecourse:logout' %}">
+                            Logout
+                        </a>
+                    </li>
                 {% else %}
-                <li>
-                    <form class="form-inline" action="{% url 'onlinecourse:login' %}" method="post">
-                        {% csrf_token %}
-                        <div class="input-group">
-                            <input type="text" class="form-control" placeholder="Username" name="username" >
-                            <input type="password" class="form-control" placeholder="Username" name="psw" >
-                            <button class="btn btn-primary" type="submit">Login</button>
-                            <a class="btn btn-link" href="{% url 'onlinecourse:registration' %}">Sign Up</a>
-                        </div>
-                    </form>
-                </li>
+                    <li class="nav-item">
+                        <form class="form-inline"
+                              action="{% url 'onlinecourse:login' %}"
+                              method="post">
+                            {% csrf_token %}
+
+                            <label class="sr-only" for="login-username">
+                                Username
+                            </label>
+                            <input class="form-control mr-2"
+                                   id="login-username"
+                                   name="username"
+                                   type="text"
+                                   placeholder="Username"
+                                   autocomplete="username">
+
+                            <label class="sr-only" for="login-password">
+                                Password
+                            </label>
+                            <input class="form-control mr-2"
+                                   id="login-password"
+                                   name="psw"
+                                   type="password"
+                                   placeholder="Password"
+                                   autocomplete="current-password">
+
+                            <button class="btn btn-primary" type="submit">
+                                Login
+                            </button>
+                            <a class="btn btn-link"
+                               href="{% url 'onlinecourse:registration' %}">
+                                Sign Up
+                            </a>
+                        </form>
+                    </li>
                 {% endif %}
             </ul>
         </div>
     </nav>
 
-    <!-- Page content -->
-    <div class="container-fluid">
-            <h2>{{ course.name }}</h2>
+    <main class="container-fluid py-4">
+        <h1 class="h2">{{ course.name }}</h1>
+
+        <!-- Render the lessons attached to the current course. -->
+        <section aria-labelledby="lessons-heading">
+            <h2 class="h4 mt-4" id="lessons-heading">Lessons</h2>
+
             <div class="card-columns-vertical">
                 {% for lesson in course.lesson_set.all %}
-                    <div class="card mt-1">
-                        <div class="card-header"><h5>Lesson {{lesson.order|add:1}}: {{lesson.title}}</h5></div>
-                        <div class="card-body">{{lesson.content}}</div>
-                    </div>
+                    <article class="card mt-2">
+                        <div class="card-header">
+                            <h3 class="h5 mb-0">
+                                Lesson {{ lesson.order|add:1 }}:
+                                {{ lesson.title }}
+                            </h3>
+                        </div>
+                        <div class="card-body">
+                            {{ lesson.content }}
+                        </div>
+                    </article>
+                {% empty %}
+                    <p>No lessons have been added to this course yet.</p>
                 {% endfor %}
             </div>
-            <!-- Course detail template changes go here -->
-    </div>
+        </section>
+
+        {% if user.is_authenticated %}
+            {% if course.question_set.all %}
+                <section class="mt-4" aria-labelledby="exam-heading">
+                    <h2 class="h4" id="exam-heading">Course exam</h2>
+
+                    <button class="btn btn-primary btn-block"
+                            type="button"
+                            data-toggle="collapse"
+                            data-target="#exam"
+                            aria-expanded="false"
+                            aria-controls="exam">
+                        Start Exam
+                    </button>
+
+                    <div class="collapse mt-3" id="exam">
+                        <form id="questionform"
+                              action="{% url 'onlinecourse:submit' course.id %}"
+                              method="post">
+                            {% csrf_token %}
+
+                            <p>Select every correct answer for each question.</p>
+
+                            {% for question in course.question_set.all %}
+                                <section class="card mt-3"
+                                         aria-labelledby="question-{{ question.id }}">
+                                    <div class="card-header">
+                                        <h3 class="h5 mb-0"
+                                            id="question-{{ question.id }}">
+                                            {{ question.content }}
+                                        </h3>
+                                    </div>
+
+                                    <div class="card-body">
+                                        {% for choice in question.choice_set.all %}
+                                            <div class="form-check">
+                                                {# Preserve the choice_<choice ID> POST format. #}
+                                                <input class="form-check-input"
+                                                       type="checkbox"
+                                                       name="choice_{{ choice.id }}"
+                                                       id="choice-{{ choice.id }}"
+                                                       value="{{ choice.id }}">
+                                                <label class="form-check-label"
+                                                       for="choice-{{ choice.id }}">
+                                                    {{ choice.content }}
+                                                </label>
+                                            </div>
+                                        {% endfor %}
+                                    </div>
+                                </section>
+                            {% endfor %}
+
+                            <button class="btn btn-success btn-block mt-3"
+                                    type="submit">
+                                Submit
+                            </button>
+                        </form>
+                    </div>
+                </section>
+            {% else %}
+                <p class="alert alert-info mt-4">
+                    This course does not have an exam yet.
+                </p>
+            {% endif %}
+        {% endif %}
+    </main>
 </body>
 </html>
